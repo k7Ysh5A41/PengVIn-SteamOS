@@ -1,0 +1,27 @@
+# 本地路径、个人配置和生成物
+*.zip
+*.log
+*.vdf
+*.env
+.config/
+.local/
+pv_logs/
+snapshot/
+upload/
+home/
+__pycache__/
+*.py[cod]
+.venv/
+*.so
+*.so.*
+*.dll
+*.exe
+*.rpf
+*.sqlite*
+*.db
+*.pem
+*.key
+*.bak
+*.tmp
+build/
+dist/
