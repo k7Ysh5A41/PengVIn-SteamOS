@@ -1,0 +1,85 @@
+#!/usr/bin/python3 -I
+# DeckDesk Pinyin v1
+# This process is exec'd by KWin. Keep the compositor-provided FD and private bus.
+import os,sys,stat,time,subprocess as sp,json,tempfile
+from pathlib import Path as P
+os.umask(0o077)
+base=P(__file__).resolve().parent
+env=os.environ.copy()
+lg=bool(env.get('PV6_INNER') or env.get('WAYLAND_DISPLAY','').startswith('wayland-pv-lg6-'))
+if lg and env.get('PV6_NORMAL_CONFIG')==str(P.home()/'.config'):
+    env['XDG_CONFIG_HOME']=env['PV6_NORMAL_CONFIG']
+compat='--compat' in sys.argv
+skip_xcb=compat or '--no-xcb' in sys.argv
+if compat:
+    if lg or not env.get('WAYLAND_DISPLAY') or 'KDE' not in env.get('XDG_CURRENT_DESKTOP',''):sys.exit(0)
+    if '--login' in sys.argv:time.sleep(8)
+    desk=P.home()/'.local/share/applications/deckdesk-pinyin.desktop'
+    if sp.run(['/usr/bin/kreadconfig6','--file','kwinrc','--group','Wayland','--key','InputMethod'],capture_output=True,text=True).stdout.strip()!=str(desk):sys.exit(0)
+    bus=['/usr/bin/busctl','--user','--timeout=2s','--auto-start=no']
+    out=sp.run(bus+['call','org.freedesktop.DBus','/org/freedesktop/DBus','org.freedesktop.DBus','NameHasOwner','s','org.fcitx.Fcitx5'],capture_output=True,text=True)
+    if out.stdout.strip()!='b false':sys.exit(0)
+    env.pop('WAYLAND_SOCKET',None)
+sock=False
+try:
+    fd=int(env['WAYLAND_SOCKET'])
+    if fd>2 and stat.S_ISSOCK(os.fstat(fd).st_mode):
+        os.set_inheritable(fd,True);sock=True
+except (ValueError,KeyError,OSError):pass
+if not sock:env.pop('WAYLAND_SOCKET',None)
+for k in ('IBUS_ADDRESS','IBUS_ADDRESS_FILE','WAYLAND_DEBUG','FCITX_LOG_RULES','LD_PRELOAD'):
+    env.pop(k,None)
+if not env.get('DBUS_SESSION_BUS_ADDRESS') and not lg and (P('/run/user')/str(os.getuid())/'bus').is_socket():
+    env['DBUS_SESSION_BUS_ADDRESS']='unix:path=/run/user/'+str(os.getuid())+'/bus'
+env['XDG_SESSION_TYPE']='wayland'
+if not env.get('WAYLAND_DISPLAY') and lg and env.get('PV6_INNER'):env['WAYLAND_DISPLAY']=env['PV6_INNER']
+if not env.get('LANG') or env.get('LC_ALL',env.get('LANG')) in ('C','POSIX'):
+    env.pop('LC_ALL',None);env['LANG']='C.UTF-8'
+try:
+    with tempfile.NamedTemporaryFile('w',dir=base,delete=False) as f:
+        json.dump({'socket':sock,'time':int(time.time()),'pid':os.getpid(),'compat':compat,'skip_xcb':skip_xcb,
+                   'display':bool(env.get('WAYLAND_DISPLAY')),'bus':bool(env.get('DBUS_SESSION_BUS_ADDRESS'))},f)
+    os.replace(f.name,base/('lg-session.json' if lg else 'session.json'))
+except OSError:pass
+app=base/'app'
+lib=app/'lib/x86_64-linux-gnu'
+env.update(FCITX_CONFIG_HOME=str(base/'config'),FCITX_DATA_HOME=str(base/'data'),
+           FCITX_DATA_DIRS=str(app/'share/fcitx5'),FCITX_ADDON_DIRS=str(lib/'fcitx5'),
+           LIBIME_MODEL_DIRS=str(lib/'libime'),XDG_DATA_DIRS=str(app/'share')+':'+(env.get('XDG_DATA_DIRS') or '/usr/local/share:/usr/share'),
+           XMODIFIERS='@im=fcitx',LD_LIBRARY_PATH=str(lib))
+# Deck Pinyin 1.3. Keep the original libraries, dictionaries and 1.2 config in place.
+keys=base/'keys'
+env['FCITX_ADDON_DIRS']=str(keys/'lib')+':'+env['FCITX_ADDON_DIRS']
+env['FCITX_DATA_DIRS']=str(keys/'share')+':'+env['FCITX_DATA_DIRS']
+env['FCITX_CONFIG_HOME']=str(keys/'config')
+
+
+# DeckPinyin tray • use only this build's relocated bindir, only under -D.
+if lg:
+    env.pop('GTK_IM_MODULE',None)
+    env.pop('QT_IM_MODULE',None)
+    env.pop('QT_IM_MODULES',None)
+try:
+    import hashlib
+    ui=base/'trayui'
+    util=ui/'lib/libFcitx5Utils.so.2'
+    original=lib/util.name
+    tool=ui/'fcitx5-configtool'
+    def ui_ok(path):
+        info=path.lstat()
+        return not stat.S_ISLNK(info.st_mode) and info.st_uid==os.getuid() and not info.st_mode&0o022
+    def ui_digest(path,value):
+        return path.is_file() and path.stat().st_size<2000000 and hashlib.sha256(path.read_bytes()).hexdigest()==value
+    if (base==P.home()/'.local/share/DeckPinyin' and
+        all(ui_ok(p) for p in (base,ui,util.parent,util,tool)) and
+        list(util.parent.iterdir())==[util] and os.access(tool,os.X_OK) and
+        ui_digest(tool,'1122e37aae8c5633492f442b733cc1f546c56705f1e21a2a46a168a1a553c41a') and ui_digest(original,'44292d85d5ba48b67af04ba88870b2d4cebc6407204f5e32ac62a2eb158be131') and
+        ui_digest(util,'14960152b7112c8f50b650794b8256ca583f7c5a9eab4148a49451649a7e6300')):
+        os.chdir(base)
+        env['LD_LIBRARY_PATH']=str(util.parent)+':'+str(lib)
+except OSError:
+    pass
+
+disable='spell,clipboard'+(',xcb,xim' if skip_xcb else '')+(',waylandim' if compat else '')
+args=[str(app/'bin/fcitx5'),'-D','--disable='+disable,'--verbose=default=3']
+os.execve(args[0],args,env)

@@ -1,0 +1,7 @@
+purpose	host	port
+常规更新	hkm0b4ywrts.sn.mynetname.net	8776
+安装节点	seed.pengvin.dev	8776
+日志节点	pengvin.jpdev.me	8776
+HTTPS 镜像	iris.radicle.network	443
+HTTPS 镜像	seed.radicle.garden	443
+HTTPS 镜像	seed.pipapo.org	443

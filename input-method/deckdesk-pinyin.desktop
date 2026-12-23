@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Deck Pinyin
+Icon=input-keyboard
+X-KDE-Wayland-VirtualKeyboard=true
+Exec=/home/deck/.local/share/DeckPinyin/session-start --kwin

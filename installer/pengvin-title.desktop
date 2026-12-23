@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=PengVIn Title
+Exec="distrobox" enter -n "pengvin-steamos" -- "/home/deck/.local/share/PengVIn/current/pengvin" run
+Icon=pengvin-title
+Terminal=false

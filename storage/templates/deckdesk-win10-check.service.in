@@ -1,0 +1,14 @@
+# DeckDesk Windows10 v1
+[Unit]
+Description=Check Windows10 NTFS state before mounting
+DefaultDependencies=no
+Requires=dev-disk-by\x2duuid-VOLUME_ID.device
+After=dev-disk-by\x2duuid-VOLUME_ID.device
+Before=run-media-deck-Windows10.mount umount.target
+Conflicts=umount.target
+JobTimeoutSec=24s
+[Service]
+Type=oneshot
+PrivateMounts=yes
+ExecStart=/usr/bin/python3 -I -B /etc/deckdesk-win10.py /dev/disk/by-uuid/VOLUME_ID
+TimeoutStartSec=18s

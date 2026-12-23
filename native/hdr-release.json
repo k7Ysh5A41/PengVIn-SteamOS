@@ -1,0 +1,13 @@
+{
+  "pv-shot": "b7e6b22be20e89e56b261b68037dbc34e686b664f8d10f134d227cebb8fe84a2",
+  "libjpegxr.so.0": "9f1ed8596834738d349b3320e99e39afd59a616e19035ee4d2062f655e16e630",
+  "libjxrglue.so.0": "db9439c648d9973d3c3d96269e27dd4dd5c0fbbb605d2ecfddaba2263ef63b4b",
+  "media/ffmpeg": "b0e933ccb6ff525e28a2e0489b2d1e4a62bdfde421373cb0dcbd24cb9786e98f",
+  "media/ffprobe": "565e78d2f24fda3e5a1da038d02a91a51bfc9741fc3b17e792eb00d785695619",
+  "libX71QN.so": "1df37149a5495b7b64612c2ca8f101b2bbce63b354443423eb7f046b4581aad5",
+  "X71QN.json": "bb002bee472cbe95a3a776af0a8c5fffb3a816702f4b929abedf3b601e591cde",
+  "HardwareMonitor/HardwareMonitor.so": "2b891379da729f0f4e41a90e6abcdbb9278bcc19f908782494c07ee0c37df77f",
+  "recorder.py": "08c576d4d94575cd7b12b3e84af7eb7882bd77e36488a24b2a10eea78e24b201",
+  "pv-preview": "f09052dc4c07ee45cb2f5d9dcb8c9239e03f0aa1bfc9094d0b962c11e2993148",
+  "scene_probe.py": "9f0027f0bcf95194b0a7c7863d53cc755a85d030f62b41263e191e145c7fdd2e"
+}

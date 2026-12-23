@@ -1,0 +1,9 @@
+# DeckDesk Windows10 v1
+[Unit]
+Description=Access Windows10 from SteamOS
+[Automount]
+Where=/run/media/deck/Windows10
+DirectoryMode=0755
+TimeoutIdleSec=0
+[Install]
+WantedBy=local-fs.target

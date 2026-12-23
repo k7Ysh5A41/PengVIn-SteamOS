@@ -1,0 +1,48 @@
+#!/usr/bin/python3 -I
+# PV Capture 1.0 — dispatch only the explicit Ctrl+8 request.
+import os,signal,socket,stat,struct,sys,time,re,select,ctypes
+from pathlib import Path
+root=Path.home()/'.local/share/PV-Capture'
+def original():
+    os.execv(str(root/'wayland-preview'),[str(root/'wayland-preview'),*sys.argv[1:]])
+def owner(s):
+    return struct.unpack('3i',s.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))[1]==os.getuid()
+def main():
+    if len(sys.argv)!=3 or not re.fullmatch(r'wayland-pv-lg6-[1-9][0-9]*',sys.argv[1]):return 2
+    fd=int(sys.argv[2])
+    if fd<3:return 2
+    ctypes.CDLL(None).prctl(1,signal.SIGTERM,0,0,0)
+    if os.getppid()==1:return 2
+    here=Path('/run/user')/str(os.getuid())/'pv-capture'
+    path=here/(sys.argv[1]+'.sock')
+    try:
+        st=here.lstat()
+        if not stat.S_ISDIR(st.st_mode) or here.resolve()!=here or st.st_uid!=os.getuid() or st.st_mode&0o077:original()
+        if path.is_symlink() or not path.is_socket() or path.lstat().st_uid!=os.getuid():original()
+        ctl=socket.socket(socket.AF_UNIX,socket.SOCK_SEQPACKET)
+        ctl.settimeout(1.6)
+        ctl.connect(str(path))
+        if not owner(ctl):original()
+        ctl.send(b'PV8')
+        if ctl.recv(8)!=b'accept':original()
+    except OSError:original()
+    server=socket.socket(fileno=fd)
+    if not server.getsockopt(socket.SOL_SOCKET,socket.SO_ACCEPTCONN):return 4
+    print('ready shm 1920 1080',flush=True)
+    r,_,_=select.select([ctl,server],[],[],10)
+    if not r:return 4
+    if ctl in r:return 0
+    link,_=server.accept()
+    if not owner(link):return 4
+    socket.send_fds(ctl,[b'link'],[link.fileno()])
+    link.close();server.close()
+    ctl.settimeout(None)
+    while True:
+        token=ctl.recv(32)
+        if not token or token==b'close':return 0
+        if token==b'live':print('live shm',flush=True)
+        elif token==b'error':return 6
+if __name__=='__main__':
+    try:sys.exit(main())
+    except (ValueError,OSError) as e:
+        print('PV Capture: '+str(e),file=sys.stderr);sys.exit(6)

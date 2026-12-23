@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=PengVIn Launcher
+Exec="distrobox" enter -n "pengvin-steamos" -- "/home/deck/.local/share/PengVIn/current/pengvin" gui
+Icon=pengvin
+Categories=Game;
+Terminal=false

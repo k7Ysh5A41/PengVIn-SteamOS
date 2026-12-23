@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Id": "org.pvlg.foldercheck66",
+        "Name": "PV LG Folder View Check",
+        "Name[zh_CN]": "PV LG 主屏图标检查",
+        "Icon": "folder-desktop",
+        "Category": "Utilities",
+        "License": "MIT",
+        "Version": "1.0",
+        "EnabledByDefault": true
+    },
+    "NoDisplay": true,
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

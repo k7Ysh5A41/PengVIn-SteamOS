@@ -1,0 +1,17 @@
+[Hotkey]
+EnumerateWithTriggerKeys=False
+ModifierOnlyKeyTimeout=250
+
+[Hotkey/TriggerKeys]
+0=Control+space
+1=Shift_L
+2=Shift_R
+
+[Hotkey/AltTriggerKeys]
+
+[Behavior]
+ActiveByDefault=True
+ShareInputState=All
+PreeditEnabledByDefault=True
+ShowInputMethodInformation=True
+ShowInputMethodInformationWhenFocusIn=False

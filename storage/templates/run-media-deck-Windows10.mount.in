@@ -1,0 +1,15 @@
+# PV-Safe Windows10 read-only v1
+[Unit]
+Description=Windows10 for SteamOS
+Requires=deckdesk-win10-check.service
+After=deckdesk-win10-check.service
+JobTimeoutSec=30s
+[Mount]
+What=/dev/disk/by-uuid/VOLUME_ID
+Where=/run/media/deck/Windows10
+Type=ntfs3
+Options=ro,nosuid,nodev,exec,noatime,uid=1000,gid=1000,umask=0077,windows_names,nofail
+DirectoryMode=0755
+TimeoutSec=15s
+[Install]
+WantedBy=multi-user.target
