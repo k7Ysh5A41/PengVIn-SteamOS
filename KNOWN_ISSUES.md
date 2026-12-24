@@ -29,3 +29,5 @@
 运行 [PV Manager](installer/MAPPING.md)。旧独立服务必须先用「移除旧独立服务」清理。日常 CPU 开关归官方 PV 管理。映射异常时不要强制卸载或直接删除 /opt 下的文件。容器依赖安装成功后，在官方启动器里重试图形组件。
 
 若依赖通过后 pv-steamos-map.service 返回 1，单独用 --enable 重试，查看 ~/pv_logs/PV-Map-Failure.log。退出码本身无法确定挂载错误。
+
+旧版提示「当前 /usr/local 可写」仅说明挂载未设置 ST_RDONLY。使用新版 --enable 核实子卷与实际目录。若明确提示允许创建匿名文件，先试官方 Turn on，不强行覆盖。

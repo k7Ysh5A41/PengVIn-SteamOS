@@ -33,14 +33,15 @@ python3 -IB PV-Manager.py
 | --remove-legacy | 专门移除旧自制优先级服务 |
 | --remove | 卸载映射及管理器入口，保留容器软件包、原下载文件和日志 |
 
-各操作复用同一个本地日志，后一次会覆盖前一次。没有自动上传。不要在映射禁用期间操作官方优先级按钮。卸载前先在映射已启用的情况下用 PV 官方 Turn off，退出游戏及启动器再卸载。若提示有其他进程占用，先退出占用程序再试。不要强制卸载。
+常规操作复用 PV-Manager.log。最近一次映射启用错误单独保存在 PV-Map-Failure.log，成功后旧错误仍可能存在，请核对时间。没有自动上传。不要在映射禁用期间操作官方优先级按钮。卸载前先在映射已启用的情况下用 PV 官方 Turn off，退出游戏及启动器再卸载。若提示有其他进程占用，先退出占用程序再试。不要强制卸载。
 
 ## 实机核验
 
-目标为 SteamOS 普通用户 deck，UID 1000，独立可执行的 /opt 和只读 /usr/local。先确认映射来源、官方 Turn on 后的两个助手版本以及监听状态。进入原生游戏后，查看本次运行编号、CPU priority: on 和内核状态 enabled、ops 为 pengvin。退出游戏后内核状态可恢复 disabled。未在用户机器验证开机挂载、系统升级和实际调度。
+目标为 SteamOS 普通用户 deck，UID 1000，独立可执行的 /opt，以及只读的助手安装目录或其上级目录。先确认映射来源、官方 Turn on 后的两个助手版本以及监听状态。进入原生游戏后，查看本次运行编号、CPU priority: on 和内核状态 enabled、ops 为 pengvin。退出游戏后内核状态可恢复 disabled。未在用户机器验证开机挂载、系统升级和实际调度。
 
 ## 范围和故障处理
 
+- 先检查实际安装位置。缺少 libexec 时检查 /usr/local，已有空目录时检查 libexec。挂载未标记只读时，核对同一设备上最近的 Btrfs 子卷 ro 属性。仍未证实只读时用 O_TMPFILE | O_EXCL 尝试创建无名空文件，成功就关闭并停止映射，不留下目录项。只有明确返回 EROFS 才继续。权限不足、空间不足和不支持探测均停止。判断依据记录在服务日志中。不切换系统读写状态。
 - root 管理的 /opt/pv-steamos-map/libexec 提供持久化数据。目录整体绑定到 /usr/local/libexec，允许官方先写 .new 再重命名。普通用户不获得写权限。
 - 系统没有 libexec 时先在 /usr/local 挂只读 OverlayFS，使用 /run/pv-steamos-map/stub 提供空目录，不使用可写 upperdir。此时整个 /usr/local 的挂载视图会变化，已有内容来自原系统。若目录存在且为空，仅使用绑定。遇到已有内容、符号链接、嵌套挂载或不可执行的 /opt 时停止。
 - pv-steamos-map.service 是一次性 systemd 服务，挂入 sockets.target.wants。官方 UID 1000 的 socket 和 service 通过 75-pv-map.conf 添加顺序和挂载条件。不会改写官方单元正文。开机不要求整个系统依赖映射成功，失败时查 `journalctl -b -u pv-steamos-map.service --no-pager -n 40`。

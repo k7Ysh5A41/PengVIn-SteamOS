@@ -1,5 +1,5 @@
 """No host filesystem changes, real mounts, sudo or systemctl."""
-import runpy, tempfile, unittest, shutil, os, subprocess
+import errno, runpy, tempfile, unittest, shutil, os, subprocess
 from unittest.mock import patch
 from types import SimpleNamespace
 from pathlib import Path as P
@@ -65,6 +65,54 @@ class TestMap(unittest.TestCase):
         self.assertEqual(len(calls),5)
         self.assertIn('ro,nosuid,nodev,lowerdir=',calls[0][4])
         self.assertEqual(calls[-2:], [('/usr/bin/umount',self.t),('/usr/bin/umount',self.local)])
+    def test_ro_subvolume_on_rw_mount(self):
+        calls=self.stage()
+        self.a['subvolume_state']=lambda p:(True,'Btrfs / ro=true')
+        with patch.object(os,'statvfs',return_value=SimpleNamespace(f_flag=0)):
+            self.a['up']()
+        self.assertIn('overlay',calls[0])
+    def test_btrfs_property(self):
+        def info(p):
+            return SimpleNamespace(st_dev=5,st_ino=256 if p==self.d else 123)
+        with patch.object(P,'stat',info),patch.object(subprocess,'run',
+                return_value=subprocess.CompletedProcess([],0,'ro=true\n','')) as run:
+            self.assertTrue(self.a['subvolume_state'](self.local)[0])
+            self.assertEqual(run.call_args.args[0][-2:],[str(self.d),'ro'])
+    def test_unrelated_parent(self):
+        def info(p):
+            return SimpleNamespace(st_dev=5 if p==self.local else 6,st_ino=256 if p==self.d else 123)
+        with patch.object(P,'stat',info),patch.object(subprocess,'run') as run:
+            self.assertIsNone(self.a['subvolume_state'](self.local)[0])
+            run.assert_not_called()
+    def test_anonymous_probe(self):
+        self.a['subvolume_state']=lambda p:(None,'unknown')
+        with patch.object(os,'statvfs',return_value=SimpleNamespace(f_flag=0)):
+            with patch.object(os,'open',side_effect=OSError(errno.EROFS,'read-only')) as probe:
+                self.assertIn('EROFS',self.a['readonly_reason'](self.local))
+                self.assertEqual(probe.call_args.args[0],self.local)
+                flags=probe.call_args.args[1]
+                self.assertEqual(flags & os.O_TMPFILE,os.O_TMPFILE)
+                self.assertTrue(flags & os.O_EXCL)
+            for number in (errno.EACCES,errno.EPERM,errno.EOPNOTSUPP,errno.ENOSPC):
+                with patch.object(os,'open',side_effect=OSError(number,'error')):
+                    with self.assertRaisesRegex(ValueError,'未确认'):
+                        self.a['readonly_reason'](self.local)
+    def test_writable_refused(self):
+        calls=self.stage()
+        self.a['subvolume_state']=lambda p:(False,'ro=false')
+        with patch.object(os,'statvfs',return_value=SimpleNamespace(f_flag=0)), \
+             patch.object(os,'open',return_value=82),patch.object(os,'close') as close:
+            with self.assertRaisesRegex(ValueError,'未覆盖'):self.a['up']()
+            close.assert_called_once_with(82)
+        self.assertFalse(calls)
+    def test_existing_target_checked_directly(self):
+        calls=self.stage()
+        self.t.mkdir()
+        seen=[]
+        self.a['readonly_reason']=lambda p:seen.append(p) or 'ro'
+        self.a['up']()
+        self.assertEqual(seen,[self.t])
+        self.assertIn('--bind',calls[0])
     def test_service_evidence(self):
         a=self.a
         last=self.d/'reason'

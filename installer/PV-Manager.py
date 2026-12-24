@@ -1,6 +1,6 @@
 #!/usr/bin/python3 -IB
 """SteamOS desktop manager for the official PengVIn CPU priority directory."""
-import collections, time
+import collections, errno, time
 import argparse, fcntl, hashlib, os, pwd, re, shutil, stat, subprocess as sp, sys, tempfile
 from pathlib import Path as P
 
@@ -158,14 +158,51 @@ def owned():
     secure(STAMP,file=True)
     require(identity()==STAMP.read_text(),'挂载编号已变更，未卸载')
 
+def subvolume_state(path):
+    # Each Btrfs subvolume has its own st_dev. Never infer a nested
+    # subvolume's state from an unrelated root or parent filesystem.
+    dev=path.stat().st_dev
+    for root in (path,*path.parents):
+        info=root.stat()
+        if info.st_dev!=dev:break
+        if info.st_ino!=256:continue
+        try:
+            result=sp.run(['/usr/bin/btrfs','property','get','-t','s',str(root),'ro'],
+                          capture_output=True,text=True,errors='replace',timeout=2)
+        except (OSError,sp.TimeoutExpired) as e:
+            return None,str(e)
+        value=result.stdout.strip()
+        if result.returncode==0 and value in ('ro=true','ro=false'):
+            return value=='ro=true',f'Btrfs {root} {value}'
+        return None,'Btrfs '+(result.stderr.strip() or value)[:180]
+    return None,'未定位到同一文件系统的 Btrfs 子卷根'
+
+def readonly_reason(path):
+    if os.statvfs(path).f_flag & os.ST_RDONLY:
+        return '挂载标志 ST_RDONLY'
+    ro,detail=subvolume_state(path)
+    if ro is True:return detail
+    # With no mount-level read-only flag, require positive evidence.
+    # Never create a named probe or interpret access denials as EROFS.
+    try:
+        fd=os.open(path,os.O_TMPFILE|os.O_EXCL|os.O_WRONLY|os.O_CLOEXEC,0o600)
+    except OSError as e:
+        if e.errno==errno.EROFS:return detail+'，匿名文件检查返回 EROFS'
+        raise ValueError(f'{path} 只读状态未确认，停止映射。{detail}，匿名文件检查 {e}') from e
+    os.close(fd)
+    raise ValueError(f'{path} 允许创建匿名文件，未覆盖。{detail}。请先在官方 PV 中尝试 Turn on。')
+
 def up():
     validate_data()
     secure(LOCAL)
     if present(STAMP):
         owned()
         return
-    require(os.statvfs(LOCAL).f_flag & os.ST_RDONLY,'当前 /usr/local 可写，请核对系统原生支持')
     kind=plan(LOCAL,TARGET,mounts())
+    parent=LOCAL if kind=='overlay' else TARGET
+    if parent==TARGET:secure(TARGET)
+    reason=readonly_reason(parent)
+    print(f'只读确认 {parent} {reason}，准备 {kind}',flush=True)
     for p in (RUN,STUB,STUB/'libexec'):
         p.mkdir(exist_ok=True,mode=0o755)
         secure(p)
