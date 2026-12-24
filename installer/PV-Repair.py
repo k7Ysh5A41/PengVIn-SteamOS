@@ -281,6 +281,7 @@ def priority(removing):
     idle()
     data=b''
     if not removing:
+        need(not (UNITS/'pv-steamos-map.service').exists(),'已安装目录映射，请从官方 PV 管理优先级')
         kernel()
         data=bundle()
         log('将使用本机官方助手副本 '+digest(data)+'。仅在信任该版本时授权。')
@@ -297,10 +298,11 @@ def main():
     if sys.argv[1:2]==['--admin']:
         need(len(sys.argv)==4 and sys.argv[2] in ('install','remove'),'参数异常')
         admin(*sys.argv[2:]);return
-    ap=argparse.ArgumentParser(description='SteamOS 普通桌面使用。默认修复容器依赖和 CPU 服务。')
+    ap=argparse.ArgumentParser(description='SteamOS 普通桌面使用。默认仅修复容器依赖。--priority 为旧版独立服务。')
     group=ap.add_mutually_exclusive_group()
     for mode in ['check','deps','priority','remove','watch','status']:group.add_argument('--'+mode,action='store_true')
     opts=ap.parse_args()
+    if not any(vars(opts).values()):opts.deps=True
     need(os.getuid()==1000 and os.geteuid()==1000 and P.home()==HOME,'在 SteamOS 桌面用 deck 普通用户运行，请勿给整份脚本加 sudo')
     machine()
     prepare_log()

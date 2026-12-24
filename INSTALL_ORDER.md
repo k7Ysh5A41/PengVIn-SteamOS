@@ -1,6 +1,6 @@
 # 安装和撤销
 
-已有 PV 环境时，可单独修复[容器依赖与原生 CPU priority](installer/REPAIR.md)。`--repair` 需要退出游戏与官方启动器。
+CPU priority 请用 [PV 映射管理工具](installer/MAPPING.md)，运行 `bash Install.sh --map` 后在官方 PV 中开关。容器缺 NumPy 用 `bash Install.sh --repair --deps`。
 
 从普通 KDE 桌面打开 Konsole，进入仓库根目录，用 deck 账号操作。每条命令单独执行，检查结果后再继续。已有正常环境跳过安装。不要用 sudo 运行总入口。
 

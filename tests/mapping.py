@@ -1,0 +1,79 @@
+"""No host filesystem changes, real mounts, sudo or systemctl."""
+import runpy, tempfile, unittest, shutil, os, subprocess
+from unittest.mock import patch
+from types import SimpleNamespace
+from pathlib import Path as P
+
+class TestMap(unittest.TestCase):
+    def setUp(self):
+        d=tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.d=P(d.name)
+        self.a=runpy.run_path(str(P(__file__).resolve().parents[1]/'installer/PV-Map.py'))['plan'].__globals__
+        self.local=self.d/'local'
+        self.local.mkdir()
+        self.t=self.local/'libexec'
+    def plan(self):return self.a['plan'](self.local,self.t,{})
+    def test_missing(self):self.assertEqual('overlay',self.plan())
+    def test_empty(self):
+        self.t.mkdir()
+        self.assertEqual('bind',self.plan())
+    def test_keep_files(self):
+        self.t.mkdir()
+        (self.t/'system').write_text('keep')
+        with self.assertRaises(ValueError):self.plan()
+        self.assertEqual('keep',(self.t/'system').read_text())
+    def test_symlink(self):
+        self.t.symlink_to(self.d)
+        with self.assertRaises(ValueError):self.plan()
+    def test_nested(self):
+        with self.assertRaises(ValueError):self.a['plan'](self.local,self.t,{self.local/'bin':1})
+    def test_changed_mount(self):
+        self.a.update(secure=lambda *a,**k:None,STAMP=self.d/'stamp',identity=lambda:'new')
+        self.a['STAMP'].write_text('old')
+        with self.assertRaises(ValueError):self.a['down']()
+    def test_foreign_menu(self):
+        m=self.d/'menu'
+        m.write_text('not ours')
+        self.a.update(APP=self.d/'app',MENU=m)
+        with self.assertRaises(ValueError):self.a['desktop'](True)
+        self.assertEqual('not ours',m.read_text())
+    def stage(self,fail=False):
+        calls=[]
+        def run(*args,**kw):
+            calls.append(args)
+            if args[0].endswith('/mount') and 'overlay' in args:self.t.mkdir()
+            if fail and '--bind' in args:raise ValueError('simulated failure')
+        runpath=self.d/'run'
+        self.a.update(LOCAL=self.local,TARGET=self.t,RUN=runpath,STUB=runpath/'stub',STAMP=runpath/'stamp',
+                      DATA=self.d/'data',run=run,secure=lambda *a,**k:None,validate_data=lambda:None,
+                      mounts=lambda: {} if not calls else {self.local:None,self.t:('1','x',{'rw','nosuid','nodev'})},
+                      identity=lambda:'1 2')
+        return calls
+    def test_failure_unwinds(self):
+        calls=self.stage(True)
+        with patch.object(os,'statvfs',return_value=SimpleNamespace(f_flag=os.ST_RDONLY)):
+            with self.assertRaisesRegex(ValueError,'simulated'):self.a['up']()
+        self.assertEqual(calls[-1],('/usr/bin/umount',self.local))
+        self.assertFalse(self.a['STAMP'].exists())
+    def test_mapping_order(self):
+        calls=self.stage()
+        with patch.object(os,'statvfs',return_value=SimpleNamespace(f_flag=os.ST_RDONLY)):
+            self.a['up']()
+            self.a['up']()
+            self.a['down']()
+        self.assertEqual(len(calls),5)
+        self.assertIn('ro,nosuid,nodev,lowerdir=',calls[0][4])
+        self.assertEqual(calls[-2:], [('/usr/bin/umount',self.t),('/usr/bin/umount',self.local)])
+    def test_systemd(self):
+        if not shutil.which('systemd-analyze'):self.skipTest('no systemd-analyze')
+        p=self.d/self.a['NAME']
+        p.write_text(self.a['UNIT'])
+        sock=self.d/'example.socket'
+        sock.write_text(self.a['GUARD']+'\n[Socket]\nListenStream=/run/example.sock\n')
+        svc=self.d/'example.service'
+        svc.write_text(self.a['GUARD']+'\n[Service]\nExecStart=/bin/true\n')
+        r=subprocess.run(['systemd-analyze','verify',p,sock,svc],capture_output=True,text=True)
+        self.assertEqual(r.returncode,0,r.stderr)
+        self.assertNotIn('Unknown',r.stderr)
+if __name__=='__main__':unittest.main()

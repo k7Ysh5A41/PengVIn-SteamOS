@@ -19,3 +19,7 @@
 ## 2026-12-24 · 后续改动，待实测
 
 用户提供的新版界面显示 DLSS 缺少 numpy，CPU priority 写入 /usr/local/libexec 失败。已根据公开镜像中的两个 unstable 提交核对助手和启动器。新增 [修复工具](installer/REPAIR.md)。尚未在用户主机部署。需要核对官方 DLSS 重试结果、实际运行记录和内核 ops。不要用此次仓库改动推断实机已更新。
+
+## 2026-12-24 · 官方优先级目录映射
+
+用户的两份 DMDE 截图都没有 /usr/local/libexec，offload/opt 为空。导出的 atomic-update-keep.conf 包含 systemd 单元、.d 和 .wants。已增加目录映射管理工具，未在用户系统执行。等待验证 /opt 实际挂载、官方开关、重启和原生游戏。

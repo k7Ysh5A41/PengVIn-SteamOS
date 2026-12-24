@@ -2,6 +2,10 @@
 
 适用 /home/deck、UID 1000、x86_64 SteamOS，官方启动器在 pengvin-steamos 这个 Arch Distrobox 中。游戏通过 Steam 原生入口运行。没有必要重装 PV 或编辑已有的 Steam 快捷方式。
 
+## 新版使用入口
+
+当前修复脚本默认只处理依赖。推荐使用 [PV-Map](MAPPING.md) 让官方启动器管理 CPU priority。下文关于版本旧和不要点官方开关的提示仅适用于旧版独立服务。旧版独立服务现需明确传 --priority。
+
 ## 运行
 
 退出游戏和官方启动器。在普通桌面的 Konsole 进入仓库目录后运行以下命令。不要在整条命令前加 sudo。
