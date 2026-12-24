@@ -36,7 +36,7 @@ fi
 game=$2
 valid "$game" || die "容器看不到 PA，请重新挂载后重启容器。"
 cd "$work"
-pkgs=(base-devel git openssh curl ca-certificates python python-pip rustup glslang ninja cmake unzip 7zip vulkan-headers vulkan-icd-loader libxcb libx11 libxshmfence libxrandr wayland libpipewire libxcursor libxi libxss libxkbcommon-x11 fontconfig alsa-lib libpulse libdrm wayland-protocols)
+pkgs=(base-devel git openssh curl ca-certificates python python-pip python-numpy rustup glslang ninja cmake unzip 7zip vulkan-headers vulkan-icd-loader libxcb libx11 libxshmfence libxrandr wayland libpipewire libxcursor libxi libxss libxkbcommon-x11 fontconfig alsa-lib libpulse libdrm wayland-protocols)
 if ! pacman -T "${pkgs[@]}" >/dev/null; then sudo pacman -Syu --needed --noconfirm "${pkgs[@]}"; fi
 export PATH="$HOME/.radicle/bin:$HOME/.cargo/bin:$PATH"
 if ! command -v rad >/dev/null || ! command -v git-remote-rad >/dev/null; then

@@ -1,5 +1,7 @@
 # PengVIn on SteamOS
 
+已有环境遇到 `Missing: numpy` 或 CPU priority 只读错误时，先阅读[专用修复说明](installer/REPAIR.md)。入口为 `bash Install.sh --repair`，无需重装。
+
 这套脚本把 PengVIn 的官方更新入口、Steam 游戏模式、独立副屏和窗口采集连在一起。它记录了 2026-12-23 一台 RX 6950 XT 主机的工作环境。双屏安装对系统构建、显卡和显示接口有严格要求。
 
 **已有可用环境时，先在仓库根目录运行以下命令。两项都不安装组件。**

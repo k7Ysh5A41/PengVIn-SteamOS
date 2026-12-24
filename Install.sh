@@ -8,6 +8,7 @@ if (($#)); then shift; fi
 case "$action" in
   --check) exec python3 -IB "$root/diagnostics/status.py" ;;
   --verify) exec python3 -IB "$root/tests/test.py" ;;
+  --repair) exec python3 -IB "$root/installer/PV-Repair.py" "$@" ;;
   --bootstrap) exec bash "$root/installer/bootstrap.sh" "$@" ;;
   --native) exec python3 -IB "$root/native/setup.py" "$@" ;;
   --steam) exec python3 -IB "$root/steam/shortcut.py" "$@" ;;
@@ -20,5 +21,5 @@ case "$action" in
   --input-setup) exec python3 -IB "$root/input-method/apply.py" ;;
   --desktop) exec bash "$root/desktop/SteamOS-Setup.sh" "$@" ;;
   --export) exec bash "$root/diagnostics/PV-Export.sh" "$@" ;;
-  *) echo '可用 --check --verify --bootstrap --native --steam --dual --capture --keyboard --storage --input-base --pinyin --input-setup --desktop --export。请先阅读 INSTALL_ORDER.md。' >&2; exit 2 ;;
+  *) echo '可用 --check --verify --repair --bootstrap --native --steam --dual --capture --keyboard --storage --input-base --pinyin --input-setup --desktop --export。请先阅读 INSTALL_ORDER.md。' >&2; exit 2 ;;
 esac
