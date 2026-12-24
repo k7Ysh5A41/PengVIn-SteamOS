@@ -82,7 +82,35 @@ def put(p, data, mode=0o644):
         finally:
             name.unlink(missing_ok=True)
 
+LAST=P('/run/pv-steamos-map.last-error')
+
+def service_log():
+    parts=[]
+    for cmd in (['/usr/bin/systemctl','show',NAME,'-p','Result,ExecMainCode,ExecMainStatus,ActiveState'],
+                ['/usr/bin/journalctl','--no-pager','-u',NAME,'-n','35','-o','short-iso-precise']):
+        try:
+            proc=sp.run(cmd,capture_output=True,text=True,errors='replace',timeout=5)
+            parts.append((proc.stdout+proc.stderr)[-9000:])
+        except (OSError,sp.SubprocessError) as e:
+            parts.append(str(e))
+    return '\n'.join(parts)
+
+def start_map():
+    LAST.unlink(missing_ok=True)
+    try:
+        ctl('start',NAME)
+    except (OSError,sp.SubprocessError) as e:
+        print('映射启动失败，回滚前的服务记录（可能含前次启动）',file=sys.stderr)
+        print(service_log(),file=sys.stderr)
+        print('本次服务错误',read(LAST) or str(e),file=sys.stderr,flush=True)
+        raise
+
 def run(*args, check=True):
+    if args[0] in ('/usr/bin/mount','/usr/bin/umount'):
+        result=sp.run(args,timeout=12,capture_output=True,text=True,errors='replace')
+        if check and result.returncode:
+            raise ValueError(' '.join(map(str,args))+' 退出码 '+str(result.returncode)+' '+result.stderr.strip())
+        return result.returncode==0
     return sp.run(args,check=check,timeout=35).returncode==0
 
 def ctl(*args,check=True):
@@ -152,8 +180,10 @@ def up():
         run('/usr/bin/mount','--bind',DATA,TARGET)
         done.append(TARGET)
         run('/usr/bin/mount','-o','remount,bind,rw,nosuid,nodev',TARGET)
-        flags=mounts()[TARGET][2]
-        require({'rw','nosuid','nodev'}<=flags and 'noexec' not in flags,'挂载选项不符')
+        current=mounts()
+        require(TARGET in current,'绑定后未找到目标挂载')
+        flags=current[TARGET][2]
+        require({'rw','nosuid','nodev'}<=flags and 'noexec' not in flags,'挂载选项不符 '+str(sorted(flags)))
         put(STAMP,identity().encode())
     except BaseException:
         for path in reversed(done):
@@ -246,7 +276,7 @@ def enable():
             p.parent.mkdir(exist_ok=True,mode=0o755)
             put(p,body.encode())
         ctl('daemon-reload')
-        ctl('start',NAME)
+        start_map()
         owned()
         ctl('enable',NAME)
         if present(WANTS/SOCKET) and (DATA/HELPER).is_file():
@@ -343,12 +373,14 @@ def desktop(remove=False):
         p.parent.mkdir(parents=True,exist_ok=True)
         put(p,b,0o700 if p==APP else 0o644)
 
-def report(msg):
+def report(msg, failure=False):
     folder=H/'pv_logs'
     folder.mkdir(mode=0o700,exist_ok=True)
     secure(folder,1000)
     require(folder.stat().st_dev==H.stat().st_dev,'日志必须存放在本地')
-    put(folder/'PV-Manager.log',(msg+'\n').encode(),0o600)
+    body=(time.strftime('%F %T %z')+'\n'+msg+'\n').encode()
+    if failure:put(folder/'PV-Map-Failure.log',body,0o600)
+    put(folder/'PV-Manager.log',body,0o600)
 
 
 BOX="pengvin-steamos"
@@ -465,11 +497,16 @@ def diagnostics():
 def authorize(action):
     cmd=['/usr/bin/pkexec','/usr/bin/python3','-IB',str(P(__file__).resolve()),'--internal',action]
     result=sp.run(cmd,text=True,capture_output=True)
-    require(result.returncode==0,result.stderr.strip()[-1600:] or '已取消管理员授权')
+    if result.returncode:
+        error=result.stderr.strip()[-15000:] or '已取消管理员授权'
+        if action=='enable' and result.returncode not in (126,127):
+            report(error,failure=True)
+            raise ValueError('映射启用失败。详情见 ~/pv_logs/PV-Map-Failure.log\n'+error[-600:])
+        raise ValueError(error[-1200:])
 
 def change(action):
     if action=='status':return status()
-    if action=='export':return diagnostics()+'\n已导出到 ~/pv_logs/PV-Manager.log'
+    if action=='export':return diagnostics()+'\n'+service_log()+'\n已导出到 ~/pv_logs/PV-Manager.log'
     if action=='watch':
         samples=[]
         for _ in range(120):
@@ -530,11 +567,11 @@ def menu():
         try:
             if action in ('fix','deps','check','watch'):
                 # Keep interactive pacman prompts in a real terminal, including from a menu launch.
-                sp.run(['/usr/bin/konsole','--separate','--hold','-e','/usr/bin/python3','-IB',str(APP),'--'+action],check=True)
+                sp.run(['/usr/bin/konsole','--separate','-e','/usr/bin/python3','-IB',str(APP),'--terminal','--'+action])
                 continue
             msg=change(action)
             report(msg)
-            sp.run(k+['--msgbox',msg])
+            sp.run(k+['--msgbox',msg.splitlines()[-1] if action=='export' else msg])
             if action=='remove':return
         except ERRORS as e:
             sp.run(k+['--error',str(e)])
@@ -546,22 +583,36 @@ def main():
     for flag,label in {**OPTIONS,'menu':'打开图形菜单'}.items():
         group.add_argument('--'+flag,action='store_const',const=flag,dest='action',help=label)
     group.add_argument('--internal',choices=['enable','disable','remove','remove-legacy','up','down'],help=argparse.SUPPRESS)
+    parser.add_argument('--terminal',action='store_true',help=argparse.SUPPRESS)
     args=parser.parse_args()
     require(re.search(r'(?m)^ID=["\x27]?steamos["\x27]?$',read(P('/etc/os-release'))) and
             pwd.getpwuid(1000).pw_name=='deck' and not present(P('/run/.containerenv')) and not present(P('/.dockerenv')),
             '仅限 SteamOS 宿主机 deck 用户')
-    if args.internal:return manage(args.internal)
+    if args.internal:
+        try:return manage(args.internal)
+        except ERRORS as e:
+            if args.internal=='up' and os.geteuid()==0 and P(__file__)==ENGINE:
+                try:put(LAST,str(e).encode(),0o600)
+                except OSError:pass
+            raise
     require(os.getuid()==os.geteuid()==1000 and P.home()==H,'用 deck 账号运行，不要给整份脚本加 sudo')
     if not args.action or args.action=='menu':
         require(P('/usr/bin/kdialog').exists(),'需要 KDE kdialog，或用 --fix 等命令行选项')
         desktop()
         return menu()
-    try:msg=change(args.action)
+    try:
+        msg=change(args.action)
+        if args.action!='watch':print(msg)
+        report(msg)
+        print('操作完成。')
     except ERRORS as e:
+        print('操作失败，命令已结束。',e,file=sys.stderr,flush=True)
         report(str(e))
-        raise
-    if args.action!='watch':print(msg)
-    report(msg)
+        sys.exit(1)
+    finally:
+        if args.terminal and sys.stdin.isatty():
+            try:input('按 Enter 返回管理器，无需重启。')
+            except EOFError:pass
 
 if __name__=='__main__':
     try:main()

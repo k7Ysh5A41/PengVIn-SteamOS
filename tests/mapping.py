@@ -65,6 +65,31 @@ class TestMap(unittest.TestCase):
         self.assertEqual(len(calls),5)
         self.assertIn('ro,nosuid,nodev,lowerdir=',calls[0][4])
         self.assertEqual(calls[-2:], [('/usr/bin/umount',self.t),('/usr/bin/umount',self.local)])
+    def test_service_evidence(self):
+        a=self.a
+        last=self.d/'reason'
+        last.write_text('stale')
+        def fail(*args):
+            self.assertFalse(last.exists())
+            last.write_text('bind failure')
+            raise subprocess.CalledProcessError(1,args)
+        a.update(LAST=last,ctl=fail,service_log=lambda:'unit status')
+        import io
+        with patch('sys.stderr',new_callable=io.StringIO) as err:
+            with self.assertRaises(subprocess.CalledProcessError):a['start_map']()
+            self.assertIn('unit status',err.getvalue())
+            self.assertIn('bind failure',err.getvalue())
+    def test_failure_retained(self):
+        a=self.a
+        a.update(H=self.d,secure=lambda *a:None)
+        with patch.object(subprocess,'run',return_value=subprocess.CompletedProcess([],1,'','mount failed')):
+            with self.assertRaisesRegex(ValueError,'PV-Map-Failure'):a['authorize']('enable')
+        a['report']('status')
+        self.assertIn('mount failed',(self.d/'pv_logs/PV-Map-Failure.log').read_text())
+    def test_mount_error(self):
+        with patch.object(subprocess,'run',return_value=subprocess.CompletedProcess([],32,'','test error')):
+            with self.assertRaisesRegex(ValueError,'--bind.*32.*test error'):
+                self.a['run']('/usr/bin/mount','--bind',self.d,self.t)
     def test_systemd(self):
         if not shutil.which('systemd-analyze'):self.skipTest('no systemd-analyze')
         p=self.d/self.a['NAME']

@@ -27,3 +27,5 @@
 ### CPU priority 只读错误或缺少 NumPy
 
 运行 [PV Manager](installer/MAPPING.md)。旧独立服务必须先用「移除旧独立服务」清理。日常 CPU 开关归官方 PV 管理。映射异常时不要强制卸载或直接删除 /opt 下的文件。容器依赖安装成功后，在官方启动器里重试图形组件。
+
+若依赖通过后 pv-steamos-map.service 返回 1，单独用 --enable 重试，查看 ~/pv_logs/PV-Map-Failure.log。退出码本身无法确定挂载错误。
