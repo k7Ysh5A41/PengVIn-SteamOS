@@ -1,6 +1,6 @@
 # 安装和撤销
 
-CPU priority 请用 [PV 映射管理工具](installer/MAPPING.md)，运行 `bash Install.sh --map` 后在官方 PV 中开关。容器缺 NumPy 用 `bash Install.sh --repair --deps`。
+[PV Manager](installer/MAPPING.md) 统一管理图形依赖、CPU 优先级映射和本地诊断。运行 `bash Install.sh --manager` 或单独下载 [PV-Manager.py](installer/PV-Manager.py)。
 
 从普通 KDE 桌面打开 Konsole，进入仓库根目录，用 deck 账号操作。每条命令单独执行，检查结果后再继续。已有正常环境跳过安装。不要用 sudo 运行总入口。
 

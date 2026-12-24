@@ -1,5 +1,6 @@
 #!/usr/bin/python3 -IB
 """SteamOS desktop manager for the official PengVIn CPU priority directory."""
+import collections, time
 import argparse, fcntl, hashlib, os, pwd, re, shutil, stat, subprocess as sp, sys, tempfile
 from pathlib import Path as P
 
@@ -20,7 +21,7 @@ SERVICE = 'pengvin-priority@1000.service'
 WANTS = ETC/'sockets.target.wants'
 APP = H/'.local/share/PV-Map/manager.py'
 MENU = H/'.local/share/applications/pv-steamos-map.desktop'
-DESKTOP = """[Desktop Entry]
+OLD_DESKTOP = """[Desktop Entry]
 Type=Application
 Name=PV CPU 优先级映射
 Comment=管理 SteamOS 只读系统上的 PengVIn 官方助手目录
@@ -29,6 +30,7 @@ Icon=preferences-system-performance
 Categories=System;Settings;
 Terminal=false
 """
+DESKTOP = OLD_DESKTOP.replace("PV CPU 优先级映射","PV Manager · 系统与组件").replace("管理 SteamOS 只读系统上的 PengVIn 官方助手目录","容器依赖、CPU 映射与诊断")
 UNIT = """[Unit]
 Description=Prepare the PengVIn helper directory on SteamOS
 DefaultDependencies=no
@@ -220,7 +222,7 @@ def remove_files():
 
 def enable():
     require(not present(P('/var/lib/pv-steamos-priority')) and not present(ETC/'pv-steamos-priority.socket'),
-            '发现旧版独立服务。先运行 PV-Repair.py --remove，不要同时启用两套服务')
+            '发现旧版独立服务。先运行 本工具的 --remove-legacy，不要同时启用两套服务')
     require(P('/opt').is_mount() or any(r.split()[4]=='/opt' for r in P('/proc/self/mountinfo').read_text().splitlines()),
             '/opt 未单独挂载，未确认持久化')
     if active(NAME):
@@ -274,8 +276,9 @@ def manage(action):
         return up() if action=='up' else down()
     lock=os.open('/run/pv-steamos-map.lock',os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW,0o600)
     fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-    inspect_files()
     idle()
+    if action=='remove-legacy':return remove_legacy()
+    inspect_files()
     if action=='enable':return enable()
     if not present(ROOT):return
     if action=='remove':
@@ -312,12 +315,15 @@ def status():
     except (ValueError,OSError):
         mapping='挂载异常或外部挂载' if mounts() else '未挂载'
     scx=P('/sys/kernel/sched_ext')
-    rows=['目录映射  '+mapping,'开机启用  '+('是' if present(WANTS/NAME) else '否'),
+    current=H/'.local/share/PengVIn/current'
+    build=current.resolve().name if current.is_dir() else '未找到'
+    key,signal=evidence()
+    rows=['PV 当前构建  '+build,'上次原生运行  '+key+'  CPU priority  '+signal,'目录映射  '+mapping,'开机启用  '+('是' if present(WANTS/NAME) else '否'),
           '官方套接字  '+('已监听' if active(SOCKET) else '未监听'),
           '本机 PV 助手  '+version(H/'.local/share/PengVIn/current'/HELPER),
           '映射内助手  '+version(TARGET/HELPER),
           '内核调度  '+(read(scx/'state') or '未知')+'  '+(read(scx/'root/ops') or ''),
-          '旧独立服务  '+('存在' if present(ETC/'pv-steamos-priority.socket') else '未发现')]
+          '旧独立服务  '+('存在' if legacy() else '未发现')]
     return '\n'.join(rows)
 
 def desktop(remove=False):
@@ -326,7 +332,7 @@ def desktop(remove=False):
         if present(p):
             secure(p,1000,True)
             require((p==APP and p.read_bytes().startswith(b'#!/usr/bin/python3 -IB\n"""SteamOS desktop manager for the official PengVIn')) or
-                    (p==MENU and p.read_text()==DESKTOP),'同名文件不属于本工具')
+                    (p==MENU and p.read_text() in (OLD_DESKTOP,DESKTOP)),'同名文件不属于本工具')
     if remove:
         MENU.unlink(missing_ok=True)
         APP.unlink(missing_ok=True)
@@ -342,61 +348,221 @@ def report(msg):
     folder.mkdir(mode=0o700,exist_ok=True)
     secure(folder,1000)
     require(folder.stat().st_dev==H.stat().st_dev,'日志必须存放在本地')
-    put(folder/'PV-Map.log',(msg+'\n').encode(),0o600)
+    put(folder/'PV-Manager.log',(msg+'\n').encode(),0o600)
 
-def change(action):
-    if action=='status':return status()
-    if action=='enable':desktop()
+
+BOX="pengvin-steamos"
+LOG=H/"pv_logs"
+PACKAGES=r"""
+set -eu
+[[ ${CONTAINER_ID:-} == pengvin-steamos && -f /etc/arch-release && ( -f /run/.containerenv || -f /.dockerenv ) && $EUID != 0 ]] || { echo '容器身份或发行版不符'; exit 2; }
+cd "$HOME"
+needs=()
+check_dep() { command -v "$1" >/dev/null || needs+=("$2"); }
+inspect() {
+  needs=()
+  check_dep curl curl
+  check_dep tar tar
+  check_dep g++ gcc
+  check_dep glslangValidator glslang
+  check_dep cmake cmake
+  check_dep ninja ninja
+  check_dep make make
+  check_dep patch patch
+  check_dep unzip unzip
+  command -v 7zz >/dev/null || command -v 7za >/dev/null || check_dep 7z 7zip
+  test -f /usr/include/vulkan/vulkan.h || needs+=(vulkan-headers)
+  test -e /usr/lib/libvulkan.so || needs+=(vulkan-icd-loader)
+  if ! command -v python3 >/dev/null; then needs+=(python python-numpy)
+  elif ! python3 -B -c 'import numpy' 2>/dev/null; then needs+=(python-numpy); fi
+}
+inspect
+if ((${#needs[@]})); then
+  echo "Arch 容器缺项 ${needs[*]}"
+  [[ $1 == apply ]] || exit 3
+  # Never run pacman on the SteamOS host. No partial sync or unattended upgrade.
+  if ! sudo /usr/bin/pacman -S --needed "${needs[@]}"; then
+    echo '单包安装未完成。可能是容器软件源索引过期。'
+    read -r -p '仅在 pengvin-steamos 容器内同步并完整升级 Arch 软件包后安装缺项？输入 YES 继续，其他输入跳过 ' answer
+    [[ $answer == YES ]] || exit 4
+    sudo /usr/bin/pacman -Syu --needed "${needs[@]}"
+  fi
+  inspect
+  ((${#needs[@]}==0)) || { echo "仍缺少 ${needs[*]}，检查当前 Python 环境"; exit 5; }
+fi
+python3 -B -c 'import sys,numpy;print("容器 Python",sys.executable,"NumPy",numpy.__version__)'
+rustc --version || { echo '容器 Rust 工具链不可用，检查 rustup 默认工具链'; exit 6; }
+"""
+def tail(p):
+    try:
+        if not p.is_file() or p.is_symlink() or not p.resolve().is_relative_to(H):return ''
+        with p.open('rb') as f:
+            f.seek(max(0,p.stat().st_size-4*1024*1024))
+            return f.read().decode(errors='replace')
+    except OSError:return ''
+def evidence():
+    launch=tail(LOG/'PV-Native.log')
+    hits=re.findall(r'(?m)^run (\d{8}-\d{6}-\d+), log ',launch)
+    if not hits:return '无原生运行编号','未知'
+    key=hits[-1]
+    name=H/'.local/state/PengVIn/runs'/(key+'.log')
+    report=tail(name)
+    lines=[l for l in report.splitlines() if 'CPU priority:' in l]
+    if not lines:lines=[l for l in launch.rsplit('run '+key,1)[-1].splitlines() if 'CPU priority:' in l]
+    if not lines:return key,'未见 CPU priority 记录'
+    status=lines[-1].split('CPU priority:',1)[1].strip()
+    return key,'on' if re.match(r'on\b',status) else status[:160]
+
+def deps(check):
+    require(shutil.which('distrobox'),'宿主机未找到 distrobox')
+    lst=sp.check_output(['distrobox','list','--no-color'],text=True,timeout=30)
+    require(any(len(row.split('|'))>=2 and row.split('|')[1].strip()==BOX for row in lst.splitlines()),'没有找到 pengvin-steamos 容器')
+    # Leave stdin attached so pacman can request confirmation.
+    cmd=['distrobox','enter','-n',BOX,'--','/usr/bin/bash','-c',PACKAGES,'pv-check','check' if check else 'apply']
+    rc=sp.run(cmd,cwd=H).returncode
+    require(rc==0,'容器依赖检查未通过，代码 '+str(rc)+'。请查看上面的提示。')
+
+LEGACY=P("/var/lib/pv-steamos-priority")
+LEGACY_HASHES={'pv-steamos-priority.socket': 'f9ec7f62ffb3a15187f3b4c1ad6f4f0a3698675c26804cfd219e9e63b3a3fdb9', 'pv-steamos-priority.service': '13803134d65d2893b28b8b9e2ba400fc0c64b5dbba6d816438dde31f1d2ce58d'}
+
+def legacy():
+    return present(LEGACY) or any(present(ETC/u) for u in LEGACY_HASHES)
+
+def remove_legacy():
+    if not legacy():return
+    secure(LEGACY)
+    binary=LEGACY/HELPER
+    checksum=LEGACY/'sha256'
+    require(set(LEGACY.iterdir())=={binary,checksum},'旧服务目录内容不符，未移除')
+    for p in (binary,checksum):secure(p,file=True)
+    require(hashlib.sha256(binary.read_bytes()).hexdigest()==read(checksum),'旧助手哈希不匹配')
+    for u,digest in LEGACY_HASHES.items():
+        secure(ETC/u,file=True)
+        require(hashlib.sha256((ETC/u).read_bytes()).hexdigest()==digest,'旧服务配置有改动，未移除')
+        link=WANTS/u
+        if present(link):require(link.is_symlink() and link.resolve()==ETC/u,'旧启动链接不符')
+    ctl('stop',*LEGACY_HASHES)
+    ctl('disable','pv-steamos-priority.socket')
+    for u in LEGACY_HASHES:(ETC/u).unlink()
+    binary.unlink()
+    checksum.unlink()
+    LEGACY.rmdir()
+    ctl('daemon-reload')
+
+def diagnostics():
+    lines=[status()]
+    for proc in P('/proc').glob('[0-9]*/comm'):
+        try:
+            if proc.stat().st_uid!=1000 or read(proc)!='pengvin':continue
+            counts=collections.Counter()
+            for t in (proc.parent/'task').glob('[0-9]*/stat'):
+                fields=read(t).rsplit(')',1)[-1].split()
+                if len(fields)>38:counts[(fields[16],fields[38])]+=1
+            lines.append('PV '+proc.parent.name+' 线程 (nice, policy) '+str(dict(counts)))
+        except OSError:continue
+    return '\n'.join(lines)
+
+def authorize(action):
     cmd=['/usr/bin/pkexec','/usr/bin/python3','-IB',str(P(__file__).resolve()),'--internal',action]
     result=sp.run(cmd,text=True,capture_output=True)
     require(result.returncode==0,result.stderr.strip()[-1600:] or '已取消管理员授权')
-    if action=='remove':desktop(True)
-    return {'enable':'已启用映射。重开官方启动器，用 Turn on 开启 CPU priority。',
-            'disable':'已禁用映射，保留官方安装数据。',
-            'remove':'已移除本工具。'}[action]+'\n\n'+status()
+
+def change(action):
+    if action=='status':return status()
+    if action=='export':return diagnostics()+'\n已导出到 ~/pv_logs/PV-Manager.log'
+    if action=='watch':
+        samples=[]
+        for _ in range(120):
+            msg=time.strftime('%F %T')+'\n'+diagnostics()
+            print(msg,flush=True)
+            samples.append(msg)
+            report('\n\n'.join(samples))
+            time.sleep(5)
+        return '\n\n'.join(samples)
+    if action=='check':
+        deps(True)
+        return '容器依赖检查通过。\n'+status()
+    if action in ('fix','deps'):
+        idle()
+        if action=='fix':
+            require(not legacy(),'请先选「移除旧独立服务」，再执行一键修复')
+        deps(False)
+        if action=='deps':return '依赖已核验，请从官方 PV 重试图形组件。'
+        print('容器依赖已通过，正在检查映射。',flush=True)
+    if action in ('fix','enable'):
+        desktop()
+        if active(NAME):
+            owned()
+            if read(ENGINE)!=read(P(__file__)):
+                require(action=='fix','管理器版本已变化，请用一键修复更新映射服务')
+                authorize('disable')
+        authorize('enable')
+        msg='映射已启用。重开官方 PV，用 Turn on 开启 CPU priority。'
+    elif action=='remove':
+        require(not legacy(),'请先单独移除旧独立服务')
+        if present(ROOT) or present(ETC/NAME):authorize('remove')
+        desktop(True)
+        return '管理器和映射已移除，保留容器依赖及诊断日志。'
+    elif action=='remove-legacy':
+        if legacy():authorize(action)
+        msg='旧独立服务已清理。'
+    elif action=='disable':
+        authorize(action)
+        msg='映射已禁用，保留官方安装数据。'
+    else:raise ValueError('未知操作')
+    return msg+'\n\n'+status()
+
+OPTIONS={'status':'查看当前状态','fix':'一键安装及修复（容器依赖和开机映射）',
+         'check':'检查图形组件依赖','deps':'仅修复容器依赖','enable':'启用映射并开机挂载',
+         'disable':'禁用映射并保留数据','export':'导出诊断日志','watch':'连续监测 10 分钟',
+         'remove-legacy':'移除旧独立服务','remove':'卸载管理器与映射'}
+ERRORS=(OSError,ValueError,sp.SubprocessError)
 
 def menu():
-    k=['/usr/bin/kdialog','--title','PV CPU 优先级映射']
+    k=['/usr/bin/kdialog','--title','PV Manager']
     while True:
-        ui=sp.run(k+['--menu',status()+'\n\n日常开关请使用 PV 官方按钮。','status','刷新状态',
-            'enable','启用映射并开机自动挂载','disable','禁用映射并保留数据','remove','彻底卸载映射工具'],text=True,stdout=sp.PIPE)
-        if ui.returncode:return
+        choices=[v for key,label in OPTIONS.items() if key!='remove-legacy' or legacy() for v in (key,label)]
+        ui=sp.run(k+['--menu',status()+'\n\n日常 CPU 开关请使用 PV 官方按钮。',*choices],
+                  text=True,stdout=sp.PIPE)
         action=ui.stdout.strip()
-        if action not in ('status','enable','disable','remove'):return
-        if action=='remove' and sp.run(k+['--yesno','确认移除本工具的配置、专用目录和桌面入口？']).returncode:continue
+        if ui.returncode or action not in OPTIONS:return
+        if action.startswith('remove') and sp.run(k+['--yesno','确认'+OPTIONS[action]+'？']).returncode:continue
         try:
+            if action in ('fix','deps','check','watch'):
+                # Keep interactive pacman prompts in a real terminal, including from a menu launch.
+                sp.run(['/usr/bin/konsole','--separate','--hold','-e','/usr/bin/python3','-IB',str(APP),'--'+action],check=True)
+                continue
             msg=change(action)
             report(msg)
-        except (ValueError,OSError,sp.SubprocessError) as e:
-            report(str(e))
+            sp.run(k+['--msgbox',msg])
+            if action=='remove':return
+        except ERRORS as e:
             sp.run(k+['--error',str(e)])
-            continue
-        sp.run(k+['--msgbox',msg])
-        if action=='remove':return
+            report(str(e))
 
 def main():
-    parser=argparse.ArgumentParser()
+    parser=argparse.ArgumentParser(description='PV Manager · SteamOS 桌面工具')
     group=parser.add_mutually_exclusive_group()
-    for flag in ('menu','enable','disable','remove','status'):
-        group.add_argument('--'+flag,action='store_const',const=flag,dest='action')
-    group.add_argument('--internal',choices=['enable','disable','remove','up','down'],help=argparse.SUPPRESS)
+    for flag,label in {**OPTIONS,'menu':'打开图形菜单'}.items():
+        group.add_argument('--'+flag,action='store_const',const=flag,dest='action',help=label)
+    group.add_argument('--internal',choices=['enable','disable','remove','remove-legacy','up','down'],help=argparse.SUPPRESS)
     args=parser.parse_args()
     require(re.search(r'(?m)^ID=["\x27]?steamos["\x27]?$',read(P('/etc/os-release'))) and
             pwd.getpwuid(1000).pw_name=='deck' and not present(P('/run/.containerenv')) and not present(P('/.dockerenv')),
             '仅限 SteamOS 宿主机 deck 用户')
     if args.internal:return manage(args.internal)
-    require(os.getuid()==os.geteuid()==1000 and P.home()==H,'用 deck 账号运行，不要给整个工具加 sudo')
+    require(os.getuid()==os.geteuid()==1000 and P.home()==H,'用 deck 账号运行，不要给整份脚本加 sudo')
     if not args.action or args.action=='menu':
-        require(P('/usr/bin/kdialog').exists(),'需要 KDE kdialog，或用 --enable 等命令行选项')
-        if not args.action:desktop()
+        require(P('/usr/bin/kdialog').exists(),'需要 KDE kdialog，或用 --fix 等命令行选项')
+        desktop()
         return menu()
     try:msg=change(args.action)
-    except (ValueError,OSError,sp.SubprocessError) as e:
+    except ERRORS as e:
         report(str(e))
         raise
-    print(msg)
+    if args.action!='watch':print(msg)
     report(msg)
 
 if __name__=='__main__':
     try:main()
-    except (ValueError,OSError,sp.SubprocessError,KeyError) as e:sys.exit(str(e))
+    except ERRORS as e:sys.exit(str(e))

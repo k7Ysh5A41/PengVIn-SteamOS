@@ -9,7 +9,7 @@ class TestMap(unittest.TestCase):
         d=tempfile.TemporaryDirectory()
         self.addCleanup(d.cleanup)
         self.d=P(d.name)
-        self.a=runpy.run_path(str(P(__file__).resolve().parents[1]/'installer/PV-Map.py'))['plan'].__globals__
+        self.a=runpy.run_path(str(P(__file__).resolve().parents[1]/'installer/PV-Manager.py'))['plan'].__globals__
         self.local=self.d/'local'
         self.local.mkdir()
         self.t=self.local/'libexec'

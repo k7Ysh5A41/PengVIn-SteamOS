@@ -8,8 +8,15 @@ if (($#)); then shift; fi
 case "$action" in
   --check) exec python3 -IB "$root/diagnostics/status.py" ;;
   --verify) exec python3 -IB "$root/tests/test.py" ;;
-  --map) exec python3 -IB "$root/installer/PV-Map.py" "$@" ;;
-  --repair) exec python3 -IB "$root/installer/PV-Repair.py" "$@" ;;
+  --manager|--map) exec python3 -IB "$root/installer/PV-Manager.py" "$@" ;;
+  --repair)
+    case "${1:-}" in
+      "") set -- --deps ;;
+      --remove) shift; set -- --remove-legacy "$@" ;;
+      --check|--status|--watch|--deps) ;;
+      *) echo '旧服务安装已取消，请使用 --manager' >&2; exit 2 ;;
+    esac
+    exec python3 -IB "$root/installer/PV-Manager.py" "$@" ;;
   --bootstrap) exec bash "$root/installer/bootstrap.sh" "$@" ;;
   --native) exec python3 -IB "$root/native/setup.py" "$@" ;;
   --steam) exec python3 -IB "$root/steam/shortcut.py" "$@" ;;
@@ -22,5 +29,5 @@ case "$action" in
   --input-setup) exec python3 -IB "$root/input-method/apply.py" ;;
   --desktop) exec bash "$root/desktop/SteamOS-Setup.sh" "$@" ;;
   --export) exec bash "$root/diagnostics/PV-Export.sh" "$@" ;;
-  *) echo '可用 --check --verify --map --repair --bootstrap --native --steam --dual --capture --keyboard --storage --input-base --pinyin --input-setup --desktop --export。请先阅读 INSTALL_ORDER.md。' >&2; exit 2 ;;
+  *) echo '可用 --check --verify --manager --bootstrap --native --steam --dual --capture --keyboard --storage --input-base --pinyin --input-setup --desktop --export。请先阅读 INSTALL_ORDER.md。' >&2; exit 2 ;;
 esac
