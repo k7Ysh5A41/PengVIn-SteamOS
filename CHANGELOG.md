@@ -1,5 +1,9 @@
 # 变更记录
 
+## 2026-12-25 · 维护交接
+
+增加 [交接说明](HANDOFF.md)，区分实机反馈、仓库验证和待复测项。保留原有安装流程和实机清单。
+
 ## 2026-12-25 · DLSS L、M、K 一键工具备份
 
 [下载 PV-Win.zip](https://github.com/k7Ysh5A41/PengVIn-SteamOS/raw/refs/heads/main/windows-tools/PV-Win.zip)。保留原始交付包及包内说明。用户反馈该版本已成功使用。Windows 解压后运行 Start.cmd，SteamOS 退出游戏及启动器后按包内说明运行 SteamOS.py。仅含脚本和说明，模型需在本机生成。

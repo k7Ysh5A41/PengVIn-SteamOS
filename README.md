@@ -1,5 +1,7 @@
 # PengVIn on SteamOS
 
+[维护交接](HANDOFF.md) · 已验证版本、恢复入口、待核对事项与暂停范围。
+
 [PV Manager](installer/MAPPING.md) 统一管理图形依赖、CPU 优先级映射和本地诊断。运行 `bash Install.sh --manager` 或单独下载 [PV-Manager.py](installer/PV-Manager.py)。
 
 这套脚本把 PengVIn 的官方更新入口、Steam 游戏模式、独立副屏和窗口采集连在一起。它记录了 2026-12-23 一台 RX 6950 XT 主机的工作环境。双屏安装对系统构建、显卡和显示接口有严格要求。
