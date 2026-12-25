@@ -1,5 +1,11 @@
 # 变更记录
 
+## 2026-12-25 · DLSS L、M、K 一键工具备份
+
+[下载 PV-Win.zip](https://github.com/k7Ysh5A41/PengVIn-SteamOS/raw/refs/heads/main/windows-tools/PV-Win.zip)。保留原始交付包及包内说明。用户反馈该版本已成功使用。Windows 解压后运行 Start.cmd，SteamOS 退出游戏及启动器后按包内说明运行 SteamOS.py。仅含脚本和说明，模型需在本机生成。
+
+SHA-256 `b048afd677e49c0bd8dd2fa0fa90ebaed6f81b2c474534201d18bf0efb8f7f08`
+
 ## 2026-12-24 · 只读子卷识别
 
 修复挂载未标记只读便判定可写的问题。按实际安装目录检查 Btrfs 子卷，必要时使用匿名空文件探测。保留对可写和状态不明目录的保护。
