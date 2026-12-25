@@ -13,7 +13,11 @@
 | diagnostics · windows-tools | 离线实机导出、Windows 既有事件读取 | 导出包和报告均只留本地 |
 | network | 以前记录的更新节点和用途 | 静态清单，未测试当前可达性 |
 
-## 采集链路
+## OBS 直采
+
+[PV-OBS 1.1](https://github.com/k7Ysh5A41/gta3-3-PengVIn-SteamOS-HDR-fix/tree/80420dd9fcb28dd7fcd0e9badc298cee751a272f/capture/pv-obs) 在 PV 图层将 HDR 映射为 SDR，通过 DMA-BUF 或共享内存交给 OBS，SDR 直接采集。直采插件与图层须配套升级。
+
+## 旧版窗口采集链路
 
 启用采集会把 HDR 目录的 pv-preview 换成 relay，原预览保存在 PV-Capture/wayland-preview。因此实机预览哈希与原版发行包不同。游戏发出 Ctrl+8 请求后，副屏的采集程序显示独立窗口。音频通过 PipeWire 单独接入。视频不依赖浏览器选择主屏的整个桌面。升级 HDR 前先移除采集，再核对新预览兼容性。
 

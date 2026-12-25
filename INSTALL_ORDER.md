@@ -55,6 +55,12 @@ bash Install.sh --native "$HOME/Downloads/PV-X71QN-R13.5"
 
 ## 5　采集
 
+[PV-OBS 1.1](https://github.com/k7Ysh5A41/gta3-3-PengVIn-SteamOS-HDR-fix/tree/80420dd9fcb28dd7fcd0e9badc298cee751a272f/capture/pv-obs) 由 HDR 修复仓库维护。[下载 PV-OBS-1.1.zip](https://github.com/k7Ysh5A41/gta3-3-PengVIn-SteamOS-HDR-fix/raw/80420dd9fcb28dd7fcd0e9badc298cee751a272f/dist/PV-OBS-1.1.zip)。在 SteamOS 普通桌面退出 PV 和 OBS，解压后在包内执行 `bash Install.sh`。用普通 OBS 添加「PV 游戏画面 (SDR)」，默认跟随 OBS，声音直接采集声卡。无需打开 Ctrl+8。
+
+仅支持匹配的 native-r3 环境。安装时会清理旧的三个专用入口。更新 HDR 前在直采包内执行 `bash Install.sh --restore`。遇到校验错误请保留 ~/pv_logs/PV-OBS.log。测试后运行 `bash Report.sh`，报告为 ~/pv_logs/PV-OBS-report.txt。
+
+### 旧版窗口采集（与直采二选一）
+
 先测试原版 Ctrl+8 预览，关闭预览、游戏、OBS 和全部 Chrome 实例。运行 `bash Install.sh --capture --check`，通过后再运行 `bash Install.sh --capture`。按 [README](README.md) 的流程测试画面和游戏音频。卸载用 `bash Install.sh --capture --remove`。切换 HDR 版本前先恢复原预览。
 
 ## 6　可选工具

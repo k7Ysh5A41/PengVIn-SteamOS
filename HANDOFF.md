@@ -22,7 +22,7 @@ bash Install.sh --check
 | 模块 | 最近一次确认 | 接手时注意 |
 |---|---|---|
 | 游戏启动 | 桌面官方启动器位于 `pengvin-steamos` 容器，Steam 游戏模式通过 Grand Theft Auto VI 原生入口启动 | 保留已有条目、关闭 Proton、跟随 current。若数秒后退回开始游戏，先核对官方组件和 PV-Native.log。此前补齐组件后恢复，未定位到单一缺件 |
-| 双屏与采集 | R6.6，Scroll Lock 切键鼠，Ctrl+8 打开 PengVIn Game。用户反馈 OBS 与沿用原资料的 Chrome 可用 | 主屏 HDR，副屏 SDR。共享音频可选 PV Game Audio。不要换 Chrome 用户目录。XeSS FG 插帧是否被采集尚未测量 |
+| 双屏与采集 | R6.6，Scroll Lock 切键鼠。[PV-OBS 1.1](https://github.com/k7Ysh5A41/gta3-3-PengVIn-SteamOS-HDR-fix/tree/80420dd9fcb28dd7fcd0e9badc298cee751a272f/capture/pv-obs) 直采已获实机反馈 | 通过普通 OBS 加源，声音单独采集。保留 Chrome 资料。Ctrl+8 和 PV Game Audio 属于旧窗口流程。升级 HDR 前先用直采包还原 |
 | 输入法 | 普通桌面可输入中文 | 副屏是独立会话。需复测 nihao 候选，切换指示正常不能证明输入正常 |
 | CPU 优先级 | 容器依赖已通过。映射检测修正版已入库 | 见 [PV Manager](installer/MAPPING.md)。映射、官方开关与重启后持久性仍需实测。不要默认禁用系统只读保护 |
 | 显卡风扇与监控 | 历史实机 HardwareMonitor 与发行包的哈希不同 | 单独核对 HardwareMonitor、libX71QN.so、pv-preview。保留采集调度脚本。独立风扇脚本的归档状态尚未确认 |

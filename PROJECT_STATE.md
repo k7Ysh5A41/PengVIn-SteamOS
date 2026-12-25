@@ -33,3 +33,7 @@
 只分发 installer/PV-Manager.py。保留旧映射目录和桌面入口路径用于原位迁移，旧独立服务仅允许核对后移除。总入口 --manager，旧 --repair --remove 仍然只指向独立服务。离线测试不代表完成 SteamOS 真机验证。
 
 容器依赖在实机通过。两次实机启动均因仅按 ST_RDONLY 判断可写而提前退出，尚未执行映射。已补充子卷检查与匿名文件探测。子卷实际状态、映射及官方开关仍需实测。
+
+## 2026-12-25 · [PV-OBS 1.1](https://github.com/k7Ysh5A41/gta3-3-PengVIn-SteamOS-HDR-fix/tree/80420dd9fcb28dd7fcd0e9badc298cee751a272f/capture/pv-obs)
+
+RX 6950 XT 双屏环境已收到使用者反馈，OBS 1.1 采集正常。暂未取得新版持续帧率、XeSS FG 逐帧覆盖率和内置 SDR 录像实测数据。原 manifest.json 记录旧窗口采集，保留为历史基线。

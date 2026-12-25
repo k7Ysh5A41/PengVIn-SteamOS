@@ -1,5 +1,9 @@
 # 变更记录
 
+## 2026-12-25 · OBS 直采
+
+安装与交接指向 HDR 仓库的 [PV-OBS 1.1](https://github.com/k7Ysh5A41/gta3-3-PengVIn-SteamOS-HDR-fix/tree/80420dd9fcb28dd7fcd0e9badc298cee751a272f/capture/pv-obs)。保留旧版窗口采集工具，未修改双屏控制器。
+
 ## 2026-12-25 · 维护交接
 
 增加 [交接说明](HANDOFF.md)，区分实机反馈、仓库验证和待复测项。保留原有安装流程和实机清单。

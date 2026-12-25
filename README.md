@@ -26,6 +26,8 @@ bash Install.sh --check
 
 - 从桌面容器里的官方启动器更新 PV，补齐它要求的组件。从 Steam 的 Grand Theft Auto VI 条目运行游戏，保持 Proton 关闭。
 - Scroll Lock 切换主副屏键鼠。游戏模式中主屏保留 HDR，LG 副屏使用独立 SDR 桌面。
+- [PV-OBS 1.1](https://github.com/k7Ysh5A41/gta3-3-PengVIn-SteamOS-HDR-fix/tree/80420dd9fcb28dd7fcd0e9badc298cee751a272f/capture/pv-obs) 由 HDR 修复仓库维护。[下载 PV-OBS-1.1.zip](https://github.com/k7Ysh5A41/gta3-3-PengVIn-SteamOS-HDR-fix/raw/80420dd9fcb28dd7fcd0e9badc298cee751a272f/dist/PV-OBS-1.1.zip)。在 SteamOS 普通桌面退出 PV 和 OBS，解压后在包内执行 `bash Install.sh`。用普通 OBS 添加「PV 游戏画面 (SDR)」，默认跟随 OBS，声音直接采集声卡。无需打开 Ctrl+8。
+- 以下两项仅用于旧版窗口采集。直采安装后不用运行仓库根目录的 `--capture`。
 - 在副屏启动「PV 采集 · OBS」或「PV 采集 · Chrome」。先彻底退出原 Chrome 实例，再从采集入口启动，以便沿用现有资料。主屏游戏中按 Ctrl+8，窗口选 **PengVIn Game**。
 - 游戏音频单独选 **PV Game Audio**。Discord 和黑盒语音网页不提供窗口声音时，可把它选为麦克风。这样会占用网站的麦克风通道。OBS 里关闭该源的监听，避免重复播放。
 
